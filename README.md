@@ -101,9 +101,8 @@ Reset tokens are not emailed yet. To try the reset flow locally, set `DEV_MODE=t
 
 **5. Set up PostgreSQL**
 ```sql
-CREATE DATABASE securevault;
 CREATE USER vaultuser WITH PASSWORD 'yourpassword';
-GRANT ALL ON SCHEMA public TO vaultuser;
+CREATE DATABASE securevault OWNER vaultuser;
 ```
 
 **6. Run the server**
