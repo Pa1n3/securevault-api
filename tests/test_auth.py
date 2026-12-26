@@ -1,0 +1,77 @@
+"""Login, JWT checks and the login rate limit."""
+import os
+from datetime import datetime, timedelta, timezone
+
+import jwt
+import pytest
+
+from app.database import execute_query
+from tests.conftest import PASSWORD
+
+
+def login(client, username, password):
+    return client.post("/users/login", json={"username": username, "password": password})
+
+
+def make_token(key=os.environ["SECRET_KEY"], algorithm="HS256", minutes=5, **claims):
+    payload = {"user_id": 1, "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes)}
+    return jwt.encode({**payload, **claims}, key, algorithm=algorithm)
+
+
+def get_me(client, token):
+    return client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+
+
+def test_login_returns_a_working_token(client, alice):
+    response = login(client, "alice", PASSWORD)
+
+    assert response.status_code == 200
+    assert get_me(client, response.json()["access_token"]).json()["username"] == "alice"
+
+
+def test_wrong_username_and_wrong_password_look_the_same(client, alice):
+    wrong_password = login(client, "alice", "not-the-password")
+    wrong_username = login(client, "nobody", "not-the-password")
+
+    assert wrong_password.status_code == wrong_username.status_code == 401
+    assert wrong_password.json() == wrong_username.json()
+
+
+def test_password_is_stored_as_a_bcrypt_hash(client, alice):
+    stored = execute_query("SELECT password FROM users WHERE username = 'alice'", fetch="one")[0]
+
+    assert stored.startswith("$2b$")
+    assert PASSWORD not in stored
+
+
+def test_sixth_login_in_a_minute_is_blocked(client, alice):
+    statuses = [login(client, "alice", "wrong-password").status_code for _ in range(5)]
+    assert statuses == [401] * 5
+
+    # Even the correct password is refused once the limit is reached.
+    assert login(client, "alice", PASSWORD).status_code == 429
+
+
+def test_request_without_a_token_is_rejected(client):
+    assert client.get("/users/me").status_code == 401
+
+
+def test_make_token_builds_tokens_the_api_accepts(client, alice):
+    # Proves the rejections below are caused by the one thing each token changes.
+    assert get_me(client, make_token()).status_code == 200
+
+
+@pytest.mark.parametrize("token", [
+    pytest.param(make_token(minutes=-1), id="expired"),
+    pytest.param(make_token(key="another-key-that-is-at-least-32-bytes!!"), id="wrong key"),
+    pytest.param(make_token(key=None, algorithm="none"), id="alg none"),
+    pytest.param("not-a-jwt", id="garbage"),
+])
+def test_bad_tokens_are_rejected(client, alice, token):
+    assert get_me(client, token).status_code == 401
+
+
+@pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
+def test_algorithm_is_pinned(client, alice):
+    # Signed with the real key, so only the algorithm check can reject it.
+    assert get_me(client, make_token(algorithm="HS512")).status_code == 401

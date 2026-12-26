@@ -28,11 +28,14 @@ async def app_error_handler(request: Request, exc: AppError):
 # ─── 404 Handler ─────────────────────────────────────────────
 
 async def not_found_handler(request: Request, exc):
+    # This runs for every 404, including ones raised inside a route such as
+    # "Note not found". Starlette uses "Not Found" when no route matched.
+    message = "Route not found" if exc.detail == "Not Found" else exc.detail
     return JSONResponse(
         status_code=404,
         content={
             "error": "not_found",
-            "message": "Route not found"
+            "message": message
         }
     )
 

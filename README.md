@@ -8,7 +8,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 
 - **JWT Authentication** — secure token-based auth with expiry
 - **Role-Based Access Control** — user and admin roles with protected routes
-- **Password Security** — argon2 hashing, reset flow with expiring tokens
+- **Password Security** — bcrypt hashing, reset flow with expiring tokens
 - **IDOR Protection** — ownership verification on all resource access
 - **Rate Limiting** — brute force protection on authentication endpoints
 - **File Upload** — extension whitelisting, size limits, UUID-safe filenames
@@ -25,7 +25,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 | Framework | FastAPI |
 | Database | PostgreSQL |
 | Authentication | JWT (PyJWT) |
-| Password Hashing | Argon2 |
+| Password Hashing | bcrypt |
 | Rate Limiting | SlowAPI |
 | Validation | Pydantic |
 
@@ -39,7 +39,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 | Brute Force | Rate limiting — 5 attempts/minute on login |
 | IDOR | Ownership check on every resource query |
 | Weak Passwords | Minimum length + pattern validation |
-| Plaintext Passwords | Argon2 hashing — never stored in plaintext |
+| Plaintext Passwords | bcrypt hashing — never stored in plaintext |
 | Privilege Escalation | Role verification on every admin route |
 | Unsafe File Upload | Extension whitelist + UUID filename generation |
 | Info Leakage | Generic error messages on auth failures |
@@ -64,9 +64,11 @@ securevault-api/
 │       ├── users.py     # auth endpoints
 │       ├── notes.py     # notes CRUD
 │       └── files.py     # file upload
+├── tests/
 ├── uploads/
 ├── .env
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt   # adds pytest and httpx
 ```
 
 ---
@@ -97,11 +99,12 @@ cp .env.example .env
 # Edit .env with your database credentials and secret key
 ```
 
+Reset tokens are not emailed yet. To try the reset flow locally, set `DEV_MODE=true` and the token is printed to the server log. Leave it off everywhere else.
+
 **5. Set up PostgreSQL**
 ```sql
-CREATE DATABASE securevault;
 CREATE USER vaultuser WITH PASSWORD 'yourpassword';
-GRANT ALL ON SCHEMA public TO vaultuser;
+CREATE DATABASE securevault OWNER vaultuser;
 ```
 
 **6. Run the server**
@@ -110,6 +113,27 @@ uvicorn app.main:app --reload
 ```
 
 API docs available at: `http://127.0.0.1:8000/docs`
+
+---
+
+## Running the Tests
+
+The tests use a real PostgreSQL database, because the ownership and token expiry rules are enforced in SQL. They empty its tables, so give them a separate one. The name must end in `_test`.
+
+```sql
+CREATE DATABASE securevault_test OWNER vaultuser;
+```
+
+Add it to `.env`:
+
+```
+TEST_DATABASE_URL=postgresql://vaultuser:yourpassword@localhost/securevault_test
+```
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ---
 
