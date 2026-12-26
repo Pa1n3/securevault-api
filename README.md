@@ -64,9 +64,11 @@ securevault-api/
 │       ├── users.py     # auth endpoints
 │       ├── notes.py     # notes CRUD
 │       └── files.py     # file upload
+├── tests/
 ├── uploads/
 ├── .env
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt   # adds pytest and httpx
 ```
 
 ---
@@ -111,6 +113,27 @@ uvicorn app.main:app --reload
 ```
 
 API docs available at: `http://127.0.0.1:8000/docs`
+
+---
+
+## Running the Tests
+
+The tests use a real PostgreSQL database, because the ownership and token expiry rules are enforced in SQL. They empty its tables, so give them a separate one. The name must end in `_test`.
+
+```sql
+CREATE DATABASE securevault_test OWNER vaultuser;
+```
+
+Add it to `.env`:
+
+```
+TEST_DATABASE_URL=postgresql://vaultuser:yourpassword@localhost/securevault_test
+```
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ---
 
