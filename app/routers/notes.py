@@ -37,7 +37,7 @@ def get_note(note_id: int, current_user: dict = Depends(get_current_user)):
 
     note = execute_query(
         "SELECT id, user_id, title, content, is_private FROM notes WHERE id = %s AND user_id = %s",
-        (note_id,current_user["id"]),  # ← missing "AND user_id = %s" — intentional bug
+        (note_id, current_user["id"]),
         fetch='one'
     )
     

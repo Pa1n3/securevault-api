@@ -23,7 +23,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="SecureVault API",
-    description="A learning project with intentional security features and bugs",
+    description="A notes and file storage API with authentication, role-based access control and rate limiting",
     version="1.0.0",
     lifespan=lifespan
 )
