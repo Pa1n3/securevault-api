@@ -97,6 +97,8 @@ cp .env.example .env
 # Edit .env with your database credentials and secret key
 ```
 
+Reset tokens are not emailed yet. To try the reset flow locally, set `DEV_MODE=true` and the token is printed to the server log. Leave it off everywhere else.
+
 **5. Set up PostgreSQL**
 ```sql
 CREATE DATABASE securevault;

@@ -3,6 +3,7 @@ from app.errors import limiter
 from fastapi import Request
 from app.schemas import UserRegister, UserLogin, UserResponse, TokenResponse, ForgotPassword,ResetPassword
 from app.database import execute_query
+import os
 import secrets
 
 from app.auth import (
@@ -12,6 +13,9 @@ from app.auth import (
 )
 
 router = APIRouter(prefix="/users", tags=["Users"])
+
+# Off unless explicitly enabled, so a missing setting is the safe setting.
+DEV_MODE = os.getenv("DEV_MODE", "false").strip().lower() == "true"
 
 
 @router.post("/register", response_model=UserResponse)
@@ -109,7 +113,10 @@ def create_token(request: Request, data: ForgotPassword):
             VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
         """, (user[0], token))
 
-        print(f"DEV ONLY - Reset token: {token}")
+        # A real deployment would email the token here. Anyone who can read the
+        # logs could use a logged token to take over the account.
+        if DEV_MODE:
+            print(f"DEV ONLY - Reset token: {token}")
 
     return {"message": "If this email exists, a reset link has been sent"}
     
