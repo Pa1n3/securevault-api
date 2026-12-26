@@ -99,17 +99,18 @@ def create_token(request: Request, data: ForgotPassword):
         fetch='one'
     )
 
-    if not user:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    # Respond the same way whether or not the account exists. A different
+    # status or message would let anyone test which emails are registered.
+    if user:
+        token = secrets.token_urlsafe(32)
 
-    token = secrets.token_urlsafe(32)
+        execute_query("""
+            INSERT INTO password_resets(user_id, token, expires_at)
+            VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
+        """, (user[0], token))
 
-    execute_query("""
-        INSERT INTO password_resets(user_id, token, expires_at)
-        VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
-    """, (user[0], token))
+        print(f"DEV ONLY - Reset token: {token}")
 
-    print(f"DEV ONLY - Reset token: {token}")
     return {"message": "If this email exists, a reset link has been sent"}
     
 @router.post("/reset-password")
