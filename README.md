@@ -8,7 +8,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 
 - **JWT Authentication** — secure token-based auth with expiry
 - **Role-Based Access Control** — user and admin roles with protected routes
-- **Password Security** — argon2 hashing, reset flow with expiring tokens
+- **Password Security** — bcrypt hashing, reset flow with expiring tokens
 - **IDOR Protection** — ownership verification on all resource access
 - **Rate Limiting** — brute force protection on authentication endpoints
 - **File Upload** — extension whitelisting, size limits, UUID-safe filenames
@@ -25,7 +25,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 | Framework | FastAPI |
 | Database | PostgreSQL |
 | Authentication | JWT (PyJWT) |
-| Password Hashing | Argon2 |
+| Password Hashing | bcrypt |
 | Rate Limiting | SlowAPI |
 | Validation | Pydantic |
 
@@ -39,7 +39,7 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 | Brute Force | Rate limiting — 5 attempts/minute on login |
 | IDOR | Ownership check on every resource query |
 | Weak Passwords | Minimum length + pattern validation |
-| Plaintext Passwords | Argon2 hashing — never stored in plaintext |
+| Plaintext Passwords | bcrypt hashing — never stored in plaintext |
 | Privilege Escalation | Role verification on every admin route |
 | Unsafe File Upload | Extension whitelist + UUID filename generation |
 | Info Leakage | Generic error messages on auth failures |
