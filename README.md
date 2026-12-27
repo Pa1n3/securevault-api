@@ -11,7 +11,7 @@ A REST API built with Python and FastAPI, demonstrating secure authentication, r
 - **Password Security** — bcrypt hashing, reset flow with expiring tokens that are stored hashed
 - **IDOR Protection** — ownership verification on all resource access
 - **Rate Limiting** — brute force protection on authentication endpoints
-- **File Upload** — extension whitelisting, size limits, UUID-safe filenames
+- **File Upload** — extension whitelisting, content checks, size limits, UUID-safe filenames
 - **Input Validation** — schema-level validation on all incoming data
 - **Error Handling** — custom JSON responses for 404 and 500 errors that hide internal details
 
@@ -41,7 +41,7 @@ A REST API built with Python and FastAPI, demonstrating secure authentication, r
 | Weak Passwords | Minimum length of 8 characters |
 | Plaintext Passwords | bcrypt hashing — never stored in plaintext |
 | Privilege Escalation | Role verification on every admin route |
-| Unsafe File Upload | Extension whitelist + UUID filename generation |
+| Unsafe File Upload | Extension whitelist, file signature check, 5MB limit + UUID filename generation |
 | Info Leakage | Same login error and response time for a wrong username or password |
 | Token Forgery | JWT signature verification + algorithm pinning |
 | Unlimited Reset | One-time use tokens with 10 minute expiry, stored as SHA-256 hashes |

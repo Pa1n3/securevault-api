@@ -10,6 +10,25 @@ UPLOAD_DIR = "uploads"
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf", ".txt"}
 
+# The first bytes that real files of each type start with
+FILE_SIGNATURES = {
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+    ".png": b"\x89PNG\r\n\x1a\n",
+    ".pdf": b"%PDF-",
+}
+
+
+def content_matches_extension(contents: bytes, ext: str) -> bool:
+    if ext in FILE_SIGNATURES:
+        return contents.startswith(FILE_SIGNATURES[ext])
+
+    # Text files have no signature, so require valid UTF-8 without null bytes.
+    try:
+        return "\x00" not in contents.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+
 
 @router.post("/upload")
 async def upload_file(
@@ -24,10 +43,15 @@ async def upload_file(
             detail=f"File type not allowed. Allowed: {ALLOWED_EXTENSIONS}"
         )
     
-    # Read content and check size
-    contents = await file.read()
+    # Read one byte past the limit: enough to know the file is too large without
+    # loading all of it into memory
+    contents = await file.read(MAX_FILE_SIZE + 1)
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File too large (max 5MB)")
+    
+    # The client chooses the filename, so the extension alone proves nothing
+    if not content_matches_extension(contents, ext.lower()):
+        raise HTTPException(status_code=400, detail="File content does not match its extension")
     
     # Generate safe filename 
     safe_filename = f"{uuid.uuid4().hex}{ext}"
