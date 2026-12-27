@@ -23,7 +23,6 @@ class UserResponse(BaseModel):
     username: str
     email: str
     role: str
-    api_key: Optional[str]
 
 
 class TokenResponse(BaseModel):

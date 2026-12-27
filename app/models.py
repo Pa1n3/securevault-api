@@ -12,11 +12,13 @@ def create_tables():
             email       VARCHAR(100) UNIQUE NOT NULL,
             password    VARCHAR(255) NOT NULL,
             role        VARCHAR(20) DEFAULT 'user',  -- 'user' | 'admin'
-            api_key     VARCHAR(64) UNIQUE,
             created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
     
+    # Databases created by earlier versions stored an unused API key in plain text
+    execute_query("ALTER TABLE users DROP COLUMN IF EXISTS api_key")
+
     # Notes table
     execute_query("""
         CREATE TABLE IF NOT EXISTS notes (
