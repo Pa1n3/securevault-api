@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/Pa1n3/securevault-api/actions/workflows/tests.yml/badge.svg)](https://github.com/Pa1n3/securevault-api/actions/workflows/tests.yml)
 
-A REST API built with Python and FastAPI, demonstrating secure authentication, role-based access control, and real-world security implementations. Built as a portfolio project showcasing backend development and security engineering skills.
+A notes and file storage REST API built with Python and FastAPI, demonstrating secure authentication, role-based access control, and real-world security implementations. Built as a portfolio project showcasing backend development and security engineering skills.
 
 ---
 
@@ -38,15 +38,16 @@ A REST API built with Python and FastAPI, demonstrating secure authentication, r
 | Vulnerability | Implementation |
 |---|---|
 | SQL Injection | Parameterized queries throughout |
-| Brute Force | Rate limiting per IP — 5/minute on login and password reset, 3/minute on reset requests |
+| Brute Force | Rate limiting per IP — 5/minute on login, registration and password reset, 3/minute on reset requests |
 | IDOR | Ownership check on every resource query |
-| Weak Passwords | Minimum length of 8 characters |
+| Weak Passwords | Minimum length of 8 characters, maximum 72 bytes (the bcrypt limit) |
 | Plaintext Passwords | bcrypt hashing — never stored in plaintext |
 | Privilege Escalation | Role verification on every admin route |
 | Unsafe File Upload | Extension whitelist, file signature check, 5MB limit + UUID filename generation |
 | Info Leakage | Same login error and response time for a wrong username or password |
 | Token Forgery | JWT signature verification + algorithm pinning |
 | Unlimited Reset | One-time use tokens with 10 minute expiry, stored as SHA-256 hashes |
+| Stolen Sessions | A password reset logs out every session and cancels other reset links |
 
 ---
 
@@ -82,7 +83,7 @@ securevault-api/
 
 This starts the API and PostgreSQL together, with nothing else to install.
 
-1. Copy `.env.example` to `.env` and set `SECRET_KEY` to a long random value. `DATABASE_URL` is not used by Docker.
+1. Copy `.env.example` to `.env` and set `SECRET_KEY` to a random value of at least 32 bytes. `DATABASE_URL` is not used by Docker.
 2. Start it:
 
 ```bash
@@ -192,7 +193,7 @@ pytest
 This project was built with a security-first mindset. Every feature was designed by first asking: *"How could this be exploited?"*
 
 Key decisions:
-- Rate limits apply to login and the password reset endpoints, not globally, to avoid blocking normal use
+- Rate limits apply to login, registration and the password reset endpoints, not globally, to avoid blocking normal use
 - Reset tokens are single-use and expire in 10 minutes — preventing token reuse attacks
 - File uploads use UUID-generated names — preventing path traversal via filename manipulation
 - Login gives the same error in the same time for a wrong username or password, and forgot-password always gives the same reply. Registration still reveals taken names
