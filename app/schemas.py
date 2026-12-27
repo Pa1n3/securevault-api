@@ -22,6 +22,17 @@ def check_text(value: str) -> str:
 Text = Annotated[str, AfterValidator(check_text)]
 
 
+def check_new_password(value: str) -> str:
+    # bcrypt ignores everything after 72 bytes, so refuse it instead of silently
+    # storing a weaker password. This counts bytes: "a" is 1, a Georgian letter is 3.
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must be at most 72 bytes")
+    return value
+
+
+NewPassword = Annotated[Text, Field(min_length=8), AfterValidator(check_new_password)]
+
+
 # ─── User Schemas ─────────────────────────────────────────────
 
 class UserRegister(BaseModel):
@@ -31,7 +42,7 @@ class UserRegister(BaseModel):
         pattern= "^[a-zA-Z0-9_]+$",
     )
     email: EmailStr = Field(max_length=100)  # same length as the email column
-    password: Text = Field(min_length=8,)
+    password: NewPassword
 
 
 class UserLogin(BaseModel):
@@ -81,5 +92,5 @@ class ForgotPassword(BaseModel):
     email : EmailStr
 class ResetPassword(BaseModel):  
     token: Text
-    new_password : Text = Field(min_length=8,)
+    new_password: NewPassword
     confirm_password: Text
