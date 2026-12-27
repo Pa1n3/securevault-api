@@ -102,9 +102,3 @@ def require_admin(current_user: dict = Security(get_current_user)):
             detail="Admin access required"
         )
     return current_user
-
-
-# ─── API Key ──────────────────────────────────────────────────
-
-def generate_api_key() -> str:
-    return secrets.token_hex(32)

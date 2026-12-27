@@ -23,7 +23,6 @@ class UserResponse(BaseModel):
     username: str
     email: str
     role: str
-    api_key: Optional[str]
 
 
 class TokenResponse(BaseModel):
@@ -33,15 +32,19 @@ class TokenResponse(BaseModel):
 
 # ─── Note Schemas ─────────────────────────────────────────────
 
+# Same length as the title column. Without it, a longer title is a database error.
+MAX_TITLE_LENGTH = 200
+
+
 class NoteCreate(BaseModel):
-    title: str
+    title: str = Field(max_length=MAX_TITLE_LENGTH)
     content: str
     is_private: bool = True
 
 
 class NoteUpdate(BaseModel):
     # "Optional" only allows null. The default is what lets a field be left out.
-    title: Optional[str] = None
+    title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
     content: Optional[str] = None
     is_private: Optional[bool] = None
 

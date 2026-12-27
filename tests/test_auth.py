@@ -30,6 +30,12 @@ def test_login_returns_a_working_token(client, alice):
     assert get_me(client, response.json()["access_token"]).json()["username"] == "alice"
 
 
+def test_profile_shows_only_the_expected_fields(client, alice):
+    profile = client.get("/users/me", headers=alice).json()
+
+    assert profile == {"id": 1, "username": "alice", "email": "alice@example.com", "role": "user"}
+
+
 def test_wrong_username_and_wrong_password_look_the_same(client, alice):
     wrong_password = login(client, "alice", "not-the-password")
     wrong_username = login(client, "nobody", "not-the-password")

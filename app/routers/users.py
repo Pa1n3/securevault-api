@@ -9,7 +9,7 @@ import secrets
 from app.auth import (
     DUMMY_PASSWORD_HASH,
     hash_password, verify_password, hash_reset_token,
-    create_access_token, generate_api_key,
+    create_access_token,
     get_current_user, require_admin
 )
 
@@ -34,16 +34,15 @@ def register(data: UserRegister):
     
     # Hash the password
     hashed = hash_password(data.password)
-    api_key = generate_api_key()
     
     # Insert new user
     user = execute_query(
         """
-        INSERT INTO users (username, email, password, api_key)
-        VALUES (%s, %s, %s, %s)
-        RETURNING id, username, email, role, api_key
+        INSERT INTO users (username, email, password)
+        VALUES (%s, %s, %s)
+        RETURNING id, username, email, role
         """,
-        (data.username, data.email, hashed, api_key),
+        (data.username, data.email, hashed),
         fetch='one'
     )
     
@@ -51,8 +50,7 @@ def register(data: UserRegister):
         "id": user[0],
         "username": user[1],
         "email": user[2],
-        "role": user[3],
-        "api_key": user[4]
+        "role": user[3]
     }
 
 
@@ -89,15 +87,7 @@ def login(request:Request , data: UserLogin):
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: dict = Depends(get_current_user)):
     """Get your own profile"""
-    user = execute_query(
-        "SELECT id, username, email, role, api_key FROM users WHERE id = %s",
-        (current_user["id"],),
-        fetch='one'
-    )
-    return {
-        "id": user[0], "username": user[1],
-        "email": user[2], "role": user[3], "api_key": user[4]
-    }
+    return current_user
 
 @router.post("/forgot-password")
 @limiter.limit("3/minute")

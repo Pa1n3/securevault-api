@@ -2,6 +2,7 @@
 import re
 
 import pytest
+from starlette.datastructures import UploadFile
 
 from app.routers import files
 
@@ -42,6 +43,44 @@ def test_upload_creates_the_folder_if_missing(client, alice, upload_dir):
 def test_other_extensions_are_rejected(client, alice, upload_dir, name):
     assert upload(client, alice, name).status_code == 400
     assert list(upload_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize("name, content", [
+    ("photo.jpg", b"\xff\xd8\xff\xe0 rest of the image"),
+    ("photo.JPEG", b"\xff\xd8\xff\xe0 rest of the image"),
+    ("image.png", b"\x89PNG\r\n\x1a\n rest of the image"),
+    ("report.pdf", b"%PDF-1.7 rest of the document"),
+    ("notes.txt", "გამარჯობა".encode("utf-8")),
+])
+def test_content_matching_the_extension_is_accepted(client, alice, name, content):
+    assert upload(client, alice, name, content).status_code == 200
+
+
+@pytest.mark.parametrize("name, content", [
+    ("photo.jpg", b"<?php system($_GET['c']); ?>"),
+    ("image.png", b"\xff\xd8\xff\xe0 this is a jpeg"),
+    ("report.pdf", b"MZ\x90\x00 windows program"),
+    ("notes.txt", b"MZ\x90\x00 windows program"),
+    ("notes.txt", b"\x7fELF\x02\x01\x01\x00 linux program"),
+    ("empty.png", b""),
+])
+def test_content_not_matching_the_extension_is_rejected(client, alice, upload_dir, name, content):
+    assert upload(client, alice, name, content).status_code == 400
+    assert list(upload_dir.iterdir()) == []
+
+
+def test_only_the_allowed_size_is_read_into_memory(client, alice, monkeypatch):
+    sizes_requested = []
+    real_read = UploadFile.read
+
+    async def recording_read(self, size=-1):
+        sizes_requested.append(size)
+        return await real_read(self, size)
+
+    monkeypatch.setattr(UploadFile, "read", recording_read)
+    upload(client, alice, "report.txt")
+
+    assert sizes_requested == [FIVE_MB + 1]
 
 
 def test_path_in_filename_cannot_escape_the_folder(client, alice, upload_dir):

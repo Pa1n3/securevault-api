@@ -1,9 +1,22 @@
 """The app itself: metadata and error handlers."""
 from fastapi.testclient import TestClient
 
+from app.database import execute_query
+from app.models import create_tables
+
 
 def test_app_keeps_its_title(client):
     assert client.get("/openapi.json").json()["info"]["title"] == "SecureVault API"
+
+
+def test_old_api_key_column_is_removed_on_startup(client):
+    execute_query("ALTER TABLE users ADD COLUMN api_key VARCHAR(64)")
+    create_tables()
+
+    assert execute_query(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'api_key'",
+        fetch="one"
+    ) is None
 
 
 def test_unknown_route_uses_custom_404(client):
