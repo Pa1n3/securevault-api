@@ -30,6 +30,14 @@ def test_upload_is_saved_under_a_random_name(client, alice, upload_dir):
     assert (upload_dir / saved_as).read_bytes() == b"hello"
 
 
+def test_upload_creates_the_folder_if_missing(client, alice, upload_dir):
+    # A fresh clone has no uploads folder, because git ignores it.
+    upload_dir.rmdir()
+
+    assert upload(client, alice, "report.txt").status_code == 200
+    assert len(list(upload_dir.iterdir())) == 1
+
+
 @pytest.mark.parametrize("name", ["shell.php", "script.py", "photo.jpg.exe", "no_extension"])
 def test_other_extensions_are_rejected(client, alice, upload_dir, name):
     assert upload(client, alice, name).status_code == 400

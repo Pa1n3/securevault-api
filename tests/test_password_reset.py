@@ -1,4 +1,7 @@
 """Forgot password and reset password."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
 
 from app.database import execute_query
@@ -70,6 +73,25 @@ def test_token_works_only_once(client, token):
 
     assert reset(client, token, "attacker-password").status_code == 400
     assert not can_login(client, "attacker-password")
+
+
+def test_token_works_only_once_when_used_at_the_same_moment(client, token, monkeypatch):
+    # Hold both requests at the hashing step, after each has seen a valid token.
+    both_checked = Barrier(2, timeout=10)
+    real_hash = users.hash_password
+
+    def hash_when_both_arrive(password):
+        both_checked.wait()
+        return real_hash(password)
+
+    monkeypatch.setattr(users, "hash_password", hash_when_both_arrive)
+    passwords = ["first-new-password", "second-new-password"]
+    with ThreadPoolExecutor(2) as pool:
+        statuses = list(pool.map(lambda p: reset(client, token, p).status_code, passwords))
+
+    assert sorted(statuses) == [200, 400]
+    assert can_login(client, passwords[statuses.index(200)])
+    assert not can_login(client, passwords[statuses.index(400)])
 
 
 def test_token_lasts_ten_minutes(token):

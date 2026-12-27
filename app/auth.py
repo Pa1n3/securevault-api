@@ -36,6 +36,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     )
 
 
+# Login checks against this when the username does not exist, so that both cases
+# take the same time. It is the hash of a random value nobody knows.
+DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
+
 
 # ─── JWT Functions ────────────────────────────────────────────
 

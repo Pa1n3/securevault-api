@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 import jwt
 import pytest
 
@@ -35,6 +36,26 @@ def test_wrong_username_and_wrong_password_look_the_same(client, alice):
 
     assert wrong_password.status_code == wrong_username.status_code == 401
     assert wrong_password.json() == wrong_username.json()
+
+
+def test_unknown_username_still_runs_bcrypt(client, alice, monkeypatch):
+    # bcrypt is most of the login time. Skipping it for unknown usernames would
+    # make those replies faster and reveal which usernames exist. Counting calls
+    # is reliable where measuring time is not.
+    hashes_checked = []
+    real_checkpw = bcrypt.checkpw
+
+    def counting_checkpw(password, hashed):
+        hashes_checked.append(hashed)
+        return real_checkpw(password, hashed)
+
+    monkeypatch.setattr(bcrypt, "checkpw", counting_checkpw)
+    login(client, "alice", "not-the-password")
+    login(client, "nobody", "not-the-password")
+
+    assert len(hashes_checked) == 2
+    # "$2b$12$": the same cost factor means the same amount of work.
+    assert hashes_checked[0][:7] == hashes_checked[1][:7]
 
 
 def test_password_is_stored_as_a_bcrypt_hash(client, alice):

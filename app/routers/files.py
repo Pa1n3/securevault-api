@@ -33,7 +33,8 @@ async def upload_file(
     safe_filename = f"{uuid.uuid4().hex}{ext}"
     filepath = os.path.join(UPLOAD_DIR, safe_filename)
     
-    # Save file
+    # Save file. Git ignores the uploads folder, so a fresh clone does not have it.
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
     with open(filepath, "wb") as f:
         f.write(contents)
     
