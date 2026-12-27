@@ -40,9 +40,10 @@ class NoteCreate(BaseModel):
 
 
 class NoteUpdate(BaseModel):
-    title: Optional[str]
-    content: Optional[str]
-    is_private: Optional[bool]
+    # "Optional" only allows null. The default is what lets a field be left out.
+    title: Optional[str] = None
+    content: Optional[str] = None
+    is_private: Optional[bool] = None
 
 
 class NoteResponse(BaseModel):

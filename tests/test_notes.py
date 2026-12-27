@@ -26,6 +26,15 @@ def test_owner_can_read_update_and_delete(client, alice, alices_note):
     assert client.get(url, headers=alice).status_code == 404
 
 
+@pytest.mark.parametrize("change", [{"title": "New"}, {"content": "new text"}, {"is_private": False}])
+def test_updating_one_field_keeps_the_others(client, alice, alices_note, change):
+    url = f"/notes/{alices_note}"
+    before = client.get(url, headers=alice).json()
+
+    assert client.put(url, headers=alice, json=change).status_code == 200
+    assert client.get(url, headers=alice).json() == {**before, **change}
+
+
 def test_other_user_cannot_read_note(client, bob, alices_note):
     response = client.get(f"/notes/{alices_note}", headers=bob)
 
