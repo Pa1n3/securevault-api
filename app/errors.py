@@ -1,3 +1,4 @@
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import Request
 from slowapi import Limiter
@@ -38,6 +39,16 @@ async def not_found_handler(request: Request, exc):
             "message": message
         }
     )
+
+
+# ─── 422 Handler ─────────────────────────────────────────────
+
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    # FastAPI's default reply repeats the rejected input, which can be a password.
+    errors = [
+        {"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 # ─── 500 Handler ─────────────────────────────────────────────

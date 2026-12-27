@@ -90,6 +90,19 @@ def test_path_in_filename_cannot_escape_the_folder(client, alice, upload_dir):
     assert list(upload_dir.parent.rglob("escaped.txt")) == []
 
 
+@pytest.mark.parametrize("name", ["a" * 252 + ".txt", "a\x00b.txt"], ids=["too long", "null"])
+def test_filename_the_database_cannot_store_is_rejected(client, alice, upload_dir, name):
+    # Built by hand, because the test client would escape the null character.
+    body = (
+        b'--x\r\nContent-Disposition: form-data; name="file"; filename="' + name.encode()
+        + b'"\r\n\r\nhello\r\n--x--\r\n'
+    )
+    headers = {**alice, "Content-Type": "multipart/form-data; boundary=x"}
+
+    assert client.post("/files/upload", headers=headers, content=body).status_code == 400
+    assert list(upload_dir.iterdir()) == []
+
+
 def test_five_mb_is_allowed(client, alice):
     assert upload(client, alice, "big.txt", b"x" * FIVE_MB).status_code == 200
 
