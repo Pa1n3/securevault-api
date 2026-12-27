@@ -1,6 +1,6 @@
 # SecureVault API
 
-A production-ready REST API built with Python and FastAPI, demonstrating secure authentication, role-based access control, and real-world security implementations. Built as a portfolio project showcasing backend development and security engineering skills.
+A REST API built with Python and FastAPI, demonstrating secure authentication, role-based access control, and real-world security implementations. Built as a portfolio project showcasing backend development and security engineering skills.
 
 ---
 
@@ -8,12 +8,12 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 
 - **JWT Authentication** — secure token-based auth with expiry
 - **Role-Based Access Control** — user and admin roles with protected routes
-- **Password Security** — bcrypt hashing, reset flow with expiring tokens
+- **Password Security** — bcrypt hashing, reset flow with expiring tokens that are stored hashed
 - **IDOR Protection** — ownership verification on all resource access
 - **Rate Limiting** — brute force protection on authentication endpoints
 - **File Upload** — extension whitelisting, size limits, UUID-safe filenames
 - **Input Validation** — schema-level validation on all incoming data
-- **Error Handling** — consistent JSON error responses across all endpoints
+- **Error Handling** — custom JSON responses for 404 and 500 errors that hide internal details
 
 ---
 
@@ -36,15 +36,15 @@ A production-ready REST API built with Python and FastAPI, demonstrating secure 
 | Vulnerability | Implementation |
 |---|---|
 | SQL Injection | Parameterized queries throughout |
-| Brute Force | Rate limiting — 5 attempts/minute on login |
+| Brute Force | Rate limiting per IP — 5/minute on login and password reset, 3/minute on reset requests |
 | IDOR | Ownership check on every resource query |
-| Weak Passwords | Minimum length + pattern validation |
+| Weak Passwords | Minimum length of 8 characters |
 | Plaintext Passwords | bcrypt hashing — never stored in plaintext |
 | Privilege Escalation | Role verification on every admin route |
 | Unsafe File Upload | Extension whitelist + UUID filename generation |
-| Info Leakage | Generic error messages on auth failures |
+| Info Leakage | Same login error and response time for a wrong username or password |
 | Token Forgery | JWT signature verification + algorithm pinning |
-| Unlimited Reset | One-time use tokens with 10 minute expiry |
+| Unlimited Reset | One-time use tokens with 10 minute expiry, stored as SHA-256 hashes |
 
 ---
 
@@ -58,8 +58,7 @@ securevault-api/
 │   ├── models.py        # table definitions
 │   ├── schemas.py       # request/response validation
 │   ├── auth.py          # JWT + password logic
-│   ├── errors.py        # custom exception handlers
-│   ├── limiter.py       # rate limiting configuration
+│   ├── errors.py        # custom exception handlers + rate limiter
 │   └── routers/
 │       ├── users.py     # auth endpoints
 │       ├── notes.py     # notes CRUD
@@ -147,6 +146,7 @@ pytest
 | GET | `/users/me` | Yes | Your profile |
 | POST | `/users/forgot-password` | No | Request reset token |
 | POST | `/users/reset-password` | No | Reset with token |
+| GET | `/users/all` | Admin | All users |
 
 ### Notes
 | Method | Endpoint | Auth | Description |
@@ -154,7 +154,7 @@ pytest
 | POST | `/notes/` | Yes | Create note |
 | GET | `/notes/` | Yes | Your notes |
 | GET | `/notes/{id}` | Yes | Single note (owner only) |
-| PUT | `/notes/{id}` | Yes | Update note |
+| PUT | `/notes/{id}` | Yes | Update note, all fields optional |
 | DELETE | `/notes/{id}` | Yes | Delete note |
 | GET | `/notes/admin/all` | Admin | All notes |
 
@@ -171,11 +171,11 @@ pytest
 This project was built with a security-first mindset. Every feature was designed by first asking: *"How could this be exploited?"*
 
 Key decisions:
-- Rate limiting applied specifically to login, not globally, to avoid false positives
+- Rate limits apply to login and the password reset endpoints, not globally, to avoid blocking normal use
 - Reset tokens are single-use and expire in 10 minutes — preventing token reuse attacks
 - File uploads use UUID-generated names — preventing path traversal via filename manipulation
-- Auth errors always return identical messages — preventing username enumeration
-- JWT algorithm is hardcoded server-side — preventing algorithm confusion attacks
+- Login gives the same error in the same time for a wrong username or password, and forgot-password always gives the same reply. Registration still reveals taken names
+- The accepted JWT algorithm comes from server settings, never from the token — preventing algorithm confusion attacks
 
 ---
 
