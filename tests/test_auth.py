@@ -17,7 +17,7 @@ def login(client, username, password):
 
 
 def make_token(key=os.environ["SECRET_KEY"], algorithm="HS256", minutes=5, **claims):
-    payload = {"user_id": 1, "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes)}
+    payload = {"user_id": 1, "token_version": 0, "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes)}
     return jwt.encode({**payload, **claims}, key, algorithm=algorithm)
 
 

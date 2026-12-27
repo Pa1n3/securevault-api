@@ -88,13 +88,17 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Security(securi
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
     user = execute_query(
-        "SELECT id, username, email, role FROM users WHERE id = %s",
+        "SELECT id, username, email, role, token_version FROM users WHERE id = %s",
         (user_id,),
         fetch='one'
     )
 
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+
+    # A password reset raises the version, which logs out every older token
+    if payload.get("token_version") != user[4]:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     return {"id": user[0], "username": user[1], "email": user[2], "role": user[3]}
 
