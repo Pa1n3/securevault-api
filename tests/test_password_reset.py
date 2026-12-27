@@ -61,6 +61,12 @@ def test_fourth_reset_request_in_a_minute_is_blocked(client):
     assert statuses == [200, 200, 200, 429]
 
 
+def test_sixth_reset_attempt_in_a_minute_is_blocked(client):
+    statuses = [reset(client, "guessed-token").status_code for _ in range(6)]
+
+    assert statuses == [400] * 5 + [429]
+
+
 def test_reset_changes_the_password(client, token):
     assert reset(client, token).status_code == 200
 

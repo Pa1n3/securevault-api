@@ -126,7 +126,8 @@ def create_token(request: Request, data: ForgotPassword):
     return {"message": "If this email exists, a reset link has been sent"}
     
 @router.post("/reset-password")
-def reset_password(data: ResetPassword):
+@limiter.limit("5/minute")
+def reset_password(request: Request, data: ResetPassword):
 
     # Step 1 — check passwords match first (no DB needed)
     if data.new_password != data.confirm_password:
