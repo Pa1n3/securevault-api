@@ -1,3 +1,4 @@
+import hashlib
 import os
 import secrets
 import bcrypt
@@ -39,6 +40,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # Login checks against this when the username does not exist, so that both cases
 # take the same time. It is the hash of a random value nobody knows.
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
+
+
+# ─── Reset Tokens ─────────────────────────────────────────────
+
+def hash_reset_token(token: str) -> str:
+    """Only this hash is stored, so a leaked database holds no usable tokens.
+
+    A fast hash is enough here. bcrypt slows down guessing of weak passwords,
+    but a token is 32 random bytes and cannot be guessed.
+    """
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
 # ─── JWT Functions ────────────────────────────────────────────

@@ -67,6 +67,14 @@ def test_sixth_reset_attempt_in_a_minute_is_blocked(client):
     assert statuses == [400] * 5 + [429]
 
 
+def test_token_is_not_stored_in_plain_text(client, token):
+    stored = execute_query("SELECT token FROM password_resets", fetch="one")[0]
+
+    assert stored != token
+    # Someone who steals the table cannot use the stored value as a token.
+    assert reset(client, stored).status_code == 400
+
+
 def test_reset_changes_the_password(client, token):
     assert reset(client, token).status_code == 200
 

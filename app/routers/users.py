@@ -8,7 +8,7 @@ import secrets
 
 from app.auth import (
     DUMMY_PASSWORD_HASH,
-    hash_password, verify_password,
+    hash_password, verify_password, hash_reset_token,
     create_access_token, generate_api_key,
     get_current_user, require_admin
 )
@@ -116,7 +116,7 @@ def create_token(request: Request, data: ForgotPassword):
         execute_query("""
             INSERT INTO password_resets(user_id, token, expires_at)
             VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
-        """, (user[0], token))
+        """, (user[0], hash_reset_token(token)))
 
         # A real deployment would email the token here. Anyone who can read the
         # logs could use a logged token to take over the account.
@@ -133,6 +133,8 @@ def reset_password(request: Request, data: ResetPassword):
     if data.new_password != data.confirm_password:
         raise HTTPException(400, "Passwords do not match")
 
+    token_hash = hash_reset_token(data.token)
+
     # Step 2 — reject bad tokens early, before the slow password hash
     valid = execute_query(
         """SELECT 1
@@ -140,7 +142,7 @@ def reset_password(request: Request, data: ResetPassword):
            WHERE token = %s
            AND used = false
            AND expires_at > NOW()""",
-        (data.token,),
+        (token_hash,),
         fetch='one'
     )
 
@@ -165,7 +167,7 @@ def reset_password(request: Request, data: ResetPassword):
         WHERE users.id = claimed.user_id
         RETURNING users.id
         """,
-        (data.token, hashed),
+        (token_hash, hashed),
         fetch='one'
     )
 
