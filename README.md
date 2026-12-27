@@ -1,5 +1,7 @@
 # SecureVault API
 
+[![Tests](https://github.com/Pa1n3/securevault-api/actions/workflows/tests.yml/badge.svg)](https://github.com/Pa1n3/securevault-api/actions/workflows/tests.yml)
+
 A REST API built with Python and FastAPI, demonstrating secure authentication, role-based access control, and real-world security implementations. Built as a portfolio project showcasing backend development and security engineering skills.
 
 ---
@@ -13,7 +15,7 @@ A REST API built with Python and FastAPI, demonstrating secure authentication, r
 - **Rate Limiting** — brute force protection on authentication endpoints
 - **File Upload** — extension whitelisting, content checks, size limits, UUID-safe filenames
 - **Input Validation** — schema-level validation on all incoming data
-- **Error Handling** — custom JSON responses for 404 and 500 errors that hide internal details
+- **Error Handling** — custom JSON responses that hide internal details and never repeat passwords
 
 ---
 
@@ -64,11 +66,30 @@ securevault-api/
 │       ├── notes.py     # notes CRUD
 │       └── files.py     # file upload
 ├── tests/
+├── .github/workflows/  # runs the tests on GitHub
+├── Dockerfile
+├── compose.yaml        # API + PostgreSQL for local use
+├── SECURITY.md         # attacks, defenses and known limits
 ├── uploads/
 ├── .env
 ├── requirements.txt
 └── requirements-dev.txt   # adds pytest and httpx
 ```
+
+---
+
+## Run with Docker
+
+This starts the API and PostgreSQL together, with nothing else to install.
+
+1. Copy `.env.example` to `.env` and set `SECRET_KEY` to a long random value. `DATABASE_URL` is not used by Docker.
+2. Start it:
+
+```bash
+docker compose up --build
+```
+
+API docs are at `http://127.0.0.1:8000/docs`. To stop it and delete its data, run `docker compose down --volumes`.
 
 ---
 
