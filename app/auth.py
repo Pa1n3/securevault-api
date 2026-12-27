@@ -16,6 +16,10 @@ load_dotenv()
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY is not set in .env file. Server cannot start.")
+# HS256 needs a key of at least 32 bytes. A short one can be guessed offline from
+# any token, and whoever has the key can log in as anyone.
+if len(SECRET_KEY.encode('utf-8')) < 32:
+    raise RuntimeError("SECRET_KEY must be at least 32 bytes long. Server cannot start.")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")  # fallback to HS256 if .env fails
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 

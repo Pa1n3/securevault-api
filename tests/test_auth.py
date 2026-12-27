@@ -1,5 +1,7 @@
-"""Login, JWT checks and the login rate limit."""
+"""Login, registration, JWT checks and rate limits."""
 import os
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -77,6 +79,24 @@ def test_sixth_login_in_a_minute_is_blocked(client, alice):
 
     # Even the correct password is refused once the limit is reached.
     assert login(client, "alice", PASSWORD).status_code == 429
+
+
+@pytest.mark.parametrize("key, starts", [
+    ("", False),
+    ("your-secret-key-here", False),  # the example value from older versions
+    ("k" * 31, False),
+    ("k" * 32, True),
+])
+def test_app_refuses_to_start_with_a_weak_secret_key(key, starts):
+    # The key is checked on import, so each case needs a new Python process.
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.auth"],
+        env={**os.environ, "SECRET_KEY": key}, capture_output=True, text=True
+    )
+
+    assert (result.returncode == 0) is starts
+    if not starts:
+        assert "SECRET_KEY" in result.stderr
 
 
 def test_request_without_a_token_is_rejected(client):
