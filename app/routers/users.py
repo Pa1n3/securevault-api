@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
 from app.errors import limiter 
 from fastapi import Request
 from app.schemas import UserRegister, UserLogin, UserResponse, TokenResponse, ForgotPassword,ResetPassword
@@ -20,7 +20,8 @@ DEV_MODE = os.getenv("DEV_MODE", "false").strip().lower() == "true"
 
 
 @router.post("/register", response_model=UserResponse)
-def register(data: UserRegister):
+@limiter.limit("5/minute")
+def register(request: Request, data: UserRegister):
     # Check if username or email already exists
 
     existing = execute_query(
@@ -60,7 +61,7 @@ def login(request:Request , data: UserLogin):
     # Find user
     
     user = execute_query(
-        "SELECT id, username, password, role FROM users WHERE username = %s",
+        "SELECT id, username, password, role, token_version FROM users WHERE username = %s",
         (data.username,),
         fetch='one'
     )
@@ -78,7 +79,8 @@ def login(request:Request , data: UserLogin):
     token = create_access_token({
         "sub": user[1],
         "user_id": user[0],
-        "role": user[3]
+        "role": user[3],
+        "token_version": user[4]
     })
     
     return {"access_token": token}
@@ -89,9 +91,23 @@ def get_me(current_user: dict = Depends(get_current_user)):
     """Get your own profile"""
     return current_user
 
+def save_reset_token(user_id: int):
+    token = secrets.token_urlsafe(32)
+
+    execute_query("""
+        INSERT INTO password_resets(user_id, token, expires_at)
+        VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
+    """, (user_id, hash_reset_token(token)))
+
+    # A real deployment would email the token here. Anyone who can read the
+    # logs could use a logged token to take over the account.
+    if DEV_MODE:
+        print(f"DEV ONLY - Reset token: {token}")
+
+
 @router.post("/forgot-password")
 @limiter.limit("3/minute")
-def create_token(request: Request, data: ForgotPassword):
+def create_token(request: Request, data: ForgotPassword, background_tasks: BackgroundTasks):
     user = execute_query(
         "SELECT id FROM users WHERE email = %s",
         (data.email,),
@@ -100,21 +116,13 @@ def create_token(request: Request, data: ForgotPassword):
 
     # Respond the same way whether or not the account exists. A different
     # status or message would let anyone test which emails are registered.
+    # The token is saved after the reply is sent, so the time matches too.
     if user:
-        token = secrets.token_urlsafe(32)
-
-        execute_query("""
-            INSERT INTO password_resets(user_id, token, expires_at)
-            VALUES (%s, %s, NOW() + INTERVAL '10 minutes')
-        """, (user[0], hash_reset_token(token)))
-
-        # A real deployment would email the token here. Anyone who can read the
-        # logs could use a logged token to take over the account.
-        if DEV_MODE:
-            print(f"DEV ONLY - Reset token: {token}")
+        background_tasks.add_task(save_reset_token, user[0])
 
     return {"message": "If this email exists, a reset link has been sent"}
-    
+
+
 @router.post("/reset-password")
 @limiter.limit("5/minute")
 def reset_password(request: Request, data: ResetPassword):
@@ -142,19 +150,24 @@ def reset_password(request: Request, data: ResetPassword):
     # Step 3 — hash new password
     hashed = hash_password(data.new_password)
 
-    # Step 4 — use up the token and change the password in one statement, so
-    # both happen or neither does. If two requests arrive together, the second
-    # waits for the first, then finds used = true and changes nothing.
+    # Step 4 — in one statement, so all of it happens or none of it:
+    #   - use up this token and every other reset token of the same user
+    #   - change the password
+    #   - raise token_version, which logs out all existing sessions
+    # If two requests arrive together, the second waits for the first, then
+    # finds used = true and changes nothing.
     updated = execute_query(
         """
         WITH claimed AS (
             UPDATE password_resets SET used = true
-            WHERE token = %s AND used = false AND expires_at > NOW()
+            WHERE used = false AND user_id = (
+                SELECT user_id FROM password_resets
+                WHERE token = %s AND used = false AND expires_at > NOW()
+            )
             RETURNING user_id
         )
-        UPDATE users SET password = %s
-        FROM claimed
-        WHERE users.id = claimed.user_id
+        UPDATE users SET password = %s, token_version = token_version + 1
+        WHERE id IN (SELECT user_id FROM claimed)
         RETURNING users.id
         """,
         (token_hash, hashed),

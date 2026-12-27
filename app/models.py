@@ -12,10 +12,14 @@ def create_tables():
             email       VARCHAR(100) UNIQUE NOT NULL,
             password    VARCHAR(255) NOT NULL,
             role        VARCHAR(20) DEFAULT 'user',  -- 'user' | 'admin'
+            token_version INTEGER NOT NULL DEFAULT 0,  -- raised to log out all sessions
             created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
     
+    # Databases created by earlier versions do not have this column yet
+    execute_query("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0")
+
     # Databases created by earlier versions stored an unused API key in plain text
     execute_query("ALTER TABLE users DROP COLUMN IF EXISTS api_key")
 

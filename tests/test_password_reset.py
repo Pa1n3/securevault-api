@@ -123,6 +123,39 @@ def test_expired_token_is_rejected(client, token):
     assert can_login(client, PASSWORD)
 
 
+def test_reset_logs_out_existing_sessions(client, alice, bob, token):
+    assert client.get("/users/me", headers=alice).status_code == 200
+
+    assert reset(client, token).status_code == 200
+
+    # Someone who stole the old login must not keep access. Bob is unaffected.
+    assert client.get("/users/me", headers=alice).status_code == 401
+    assert client.get("/users/me", headers=bob).status_code == 200
+
+
+def test_reset_cancels_other_reset_links(client, alice, bob, monkeypatch):
+    tokens = iter(["older-link", "newer-link", "bobs-link"])
+    monkeypatch.setattr(users.secrets, "token_urlsafe", lambda length: next(tokens))
+    for name in ["alice", "alice", "bob"]:
+        forgot(client, f"{name}@example.com")
+
+    assert reset(client, "newer-link").status_code == 200
+    assert reset(client, "older-link", "attacker-password").status_code == 400
+    assert not can_login(client, "attacker-password")
+    assert reset(client, "bobs-link").status_code == 200
+
+
+def test_password_over_72_bytes_is_rejected(client, token):
+    # bcrypt ignores everything after 72 bytes. The Georgian letter is 3 bytes.
+    for password in ["x" * 73, "ა" * 25]:
+        assert reset(client, token, password).status_code == 422
+        assert client.post("/users/register", json={
+            "username": "carol", "email": "carol@example.com", "password": password,
+        }).status_code == 422
+
+    assert reset(client, token, "ა" * 24).status_code == 200
+
+
 def test_unknown_token_is_rejected(client, token):
     assert reset(client, "some-other-token").status_code == 400
 
