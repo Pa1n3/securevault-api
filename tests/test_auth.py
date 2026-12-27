@@ -81,6 +81,17 @@ def test_sixth_login_in_a_minute_is_blocked(client, alice):
     assert login(client, "alice", PASSWORD).status_code == 429
 
 
+def test_sixth_registration_in_a_minute_is_blocked(client):
+    statuses = [
+        client.post("/users/register", json={
+            "username": f"user{i}", "email": f"user{i}@example.com", "password": PASSWORD,
+        }).status_code
+        for i in range(6)
+    ]
+
+    assert statuses == [200] * 5 + [429]
+
+
 @pytest.mark.parametrize("key, starts", [
     ("", False),
     ("your-secret-key-here", False),  # the example value from older versions
