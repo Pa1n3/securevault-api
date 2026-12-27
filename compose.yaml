@@ -1,0 +1,35 @@
+# For running the project locally: docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vaultuser
+      # Local use only. The database port is not published outside Docker.
+      POSTGRES_PASSWORD: local-only-password
+      POSTGRES_DB: securevault
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h makes this wait for the real server. During first-time setup, a
+      # temporary one is running that only accepts local socket connections.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vaultuser", "-d", "securevault"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://vaultuser:local-only-password@db/securevault
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env first, see README.md}
+      DEV_MODE: ${DEV_MODE:-false}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - uploads:/srv/uploads
+
+volumes:
+  db-data:
+  uploads:
