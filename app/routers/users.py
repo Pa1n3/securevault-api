@@ -7,6 +7,7 @@ import os
 import secrets
 
 from app.auth import (
+    DUMMY_PASSWORD_HASH,
     hash_password, verify_password,
     create_access_token, generate_api_key,
     get_current_user, require_admin
@@ -68,7 +69,11 @@ def login(request:Request , data: UserLogin):
     
     # IMPORTANT: Always say "Invalid credentials" never "User not found"
     # Telling attackers which field is wrong is an info leak
-    if not user or not verify_password(data.password, user[2]):
+    # Always run bcrypt, even for unknown usernames. Skipping it would make the
+    # reply much faster and reveal which usernames exist.
+    password_hash = user[2] if user else DUMMY_PASSWORD_HASH
+    password_ok = verify_password(data.password, password_hash)
+    if not user or not password_ok:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
     # Create JWT
