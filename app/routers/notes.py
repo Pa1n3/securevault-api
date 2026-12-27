@@ -77,10 +77,15 @@ def update_note(note_id: int, data: NoteUpdate,
 
 @router.delete("/{note_id}")
 def delete_note(note_id: int, current_user: dict = Depends(get_current_user)):
-    execute_query(
-        "DELETE FROM notes WHERE id = %s AND user_id = %s",
-        (note_id, current_user["id"])
+    deleted = execute_query(
+        "DELETE FROM notes WHERE id = %s AND user_id = %s RETURNING id",
+        (note_id, current_user["id"]),
+        fetch='one'
     )
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Note not found")
+
     return {"message": "Note deleted"}
 
 

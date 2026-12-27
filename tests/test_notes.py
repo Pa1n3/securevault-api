@@ -51,10 +51,21 @@ def test_other_user_cannot_update_note(client, alice, bob, alices_note):
 
 
 def test_other_user_cannot_delete_note(client, alice, bob, alices_note):
-    # The endpoint answers 200 even when nothing was deleted, so check the note.
-    client.delete(f"/notes/{alices_note}", headers=bob)
-
+    assert client.delete(f"/notes/{alices_note}", headers=bob).status_code == 404
     assert_note_unchanged(client, alice, alices_note)
+
+
+def test_deleting_a_missing_note_returns_404(client, alice):
+    assert client.delete("/notes/999", headers=alice).status_code == 404
+
+
+def test_title_length_limit(client, alice, alices_note):
+    note = {"title": "t" * 200, "content": "text"}
+    assert client.post("/notes/", headers=alice, json=note).status_code == 200
+
+    too_long = {"title": "t" * 201, "content": "text"}
+    assert client.post("/notes/", headers=alice, json=too_long).status_code == 422
+    assert client.put(f"/notes/{alices_note}", headers=alice, json=too_long).status_code == 422
 
 
 def test_list_only_shows_own_notes(client, alice, bob, alices_note):
