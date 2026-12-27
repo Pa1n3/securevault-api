@@ -127,35 +127,44 @@ def reset_password(data: ResetPassword):
     if data.new_password != data.confirm_password:
         raise HTTPException(400, "Passwords do not match")
 
-    # Step 2 — find token in password_resets table
-    record = execute_query(
-        """SELECT id, user_id, used, expires_at 
-           FROM password_resets 
-           WHERE token = %s 
-           AND used = false 
+    # Step 2 — reject bad tokens early, before the slow password hash
+    valid = execute_query(
+        """SELECT 1
+           FROM password_resets
+           WHERE token = %s
+           AND used = false
            AND expires_at > NOW()""",
         (data.token,),
         fetch='one'
     )
 
-    if not record:
+    if not valid:
         raise HTTPException(400, "Invalid or expired token")
 
     # Step 3 — hash new password
     hashed = hash_password(data.new_password)
 
-    # Step 4 — update user password
-    execute_query(
-        "UPDATE users SET password = %s WHERE id = %s",
-        (hashed, record[1])   
+    # Step 4 — use up the token and change the password in one statement, so
+    # both happen or neither does. If two requests arrive together, the second
+    # waits for the first, then finds used = true and changes nothing.
+    updated = execute_query(
+        """
+        WITH claimed AS (
+            UPDATE password_resets SET used = true
+            WHERE token = %s AND used = false AND expires_at > NOW()
+            RETURNING user_id
+        )
+        UPDATE users SET password = %s
+        FROM claimed
+        WHERE users.id = claimed.user_id
+        RETURNING users.id
+        """,
+        (data.token, hashed),
+        fetch='one'
     )
 
-    # Step 5 — mark token as used
-    execute_query(
-        "UPDATE password_resets SET used = %s WHERE id = %s",
-        (True, record[0])
-                
-    )
+    if not updated:
+        raise HTTPException(400, "Invalid or expired token")
 
     return {"message": "Password reset successful"}
 @router.get("/all")
