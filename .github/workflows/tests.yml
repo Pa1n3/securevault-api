@@ -1,0 +1,53 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The jobs only need to read the code
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vaultuser
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: securevault_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U vaultuser -d securevault_test"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+        env:
+          TEST_DATABASE_URL: postgresql://vaultuser:ci-only-password@localhost/securevault_test
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-only-key-that-is-at-least-32-bytes
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach
+      - name: Check that the API answers
+        run: curl --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/
+      - if: failure()
+        run: docker compose logs

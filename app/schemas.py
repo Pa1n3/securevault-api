@@ -1,5 +1,25 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from typing import Annotated, Optional
+
+
+def can_be_stored(value: str) -> bool:
+    """PostgreSQL text must be valid UTF-8 and cannot contain a null character."""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return "\x00" not in value
+
+
+def check_text(value: str) -> str:
+    if not can_be_stored(value):
+        raise ValueError("Contains characters that are not allowed")
+    return value
+
+
+# Use this instead of str for text sent by a client. Without the check, such
+# text reaches the database driver and becomes a 500 error.
+Text = Annotated[str, AfterValidator(check_text)]
 
 
 # ─── User Schemas ─────────────────────────────────────────────
@@ -10,13 +30,13 @@ class UserRegister(BaseModel):
         max_length = 30,
         pattern= "^[a-zA-Z0-9_]+$",
     )
-    email: EmailStr
-    password: str = Field(min_length=8,)
+    email: EmailStr = Field(max_length=100)  # same length as the email column
+    password: Text = Field(min_length=8,)
 
 
 class UserLogin(BaseModel):
-    username: str
-    password: str
+    username: Text
+    password: Text
 
 class UserResponse(BaseModel):
     id: int
@@ -37,15 +57,15 @@ MAX_TITLE_LENGTH = 200
 
 
 class NoteCreate(BaseModel):
-    title: str = Field(max_length=MAX_TITLE_LENGTH)
-    content: str
+    title: Text = Field(max_length=MAX_TITLE_LENGTH)
+    content: Text
     is_private: bool = True
 
 
 class NoteUpdate(BaseModel):
     # "Optional" only allows null. The default is what lets a field be left out.
-    title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
-    content: Optional[str] = None
+    title: Optional[Text] = Field(default=None, max_length=MAX_TITLE_LENGTH)
+    content: Optional[Text] = None
     is_private: Optional[bool] = None
 
 
@@ -60,6 +80,6 @@ class NoteResponse(BaseModel):
 class ForgotPassword(BaseModel):
     email : EmailStr
 class ResetPassword(BaseModel):  
-    token: str
-    new_password : str = Field(min_length=8,)
-    confirm_password: str
+    token: Text
+    new_password : Text = Field(min_length=8,)
+    confirm_password: Text

@@ -3,11 +3,13 @@ import uuid
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from app.database import execute_query
 from app.auth import get_current_user
+from app.schemas import can_be_stored
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
 UPLOAD_DIR = "uploads"
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+MAX_FILENAME_LENGTH = 255  # same length as the filename column
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf", ".txt"}
 
 # The first bytes that real files of each type start with
@@ -35,6 +37,10 @@ async def upload_file(
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user)
 ):
+    # The original name is stored in the database, so it has to fit there
+    if len(file.filename) > MAX_FILENAME_LENGTH or not can_be_stored(file.filename):
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
     # Check extension
     _, ext = os.path.splitext(file.filename)
     if ext.lower() not in ALLOWED_EXTENSIONS:
